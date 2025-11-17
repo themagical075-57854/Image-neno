@@ -1,0 +1,5 @@
+{
+  "description": "Meet Neno: An AI-powered image editor that uses text prompts to modify images with Gemini 2.5 Flash Image. Features a simulated credit system.",
+  "requestFramePermissions": [],
+  "name": "App"
+}

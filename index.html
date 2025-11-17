@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Meet Neno - AI Image Editor</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --surface-color: #1e1e1e;
+            --primary-color: #00f2ea;
+            --primary-hover: #00c7bf;
+            --text-color: #e0e0e0;
+            --text-muted: #888;
+            --border-color: #333;
+            --success-color: #4caf50;
+            --error-color: #f44336;
+            --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            --border-radius: 12px;
+            --shadow: 0 4px 20px rgba(0, 242, 234, 0.1);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        
+        #root {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 1200px;
+            margin: auto;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            height: 100%;
+        }
+        
+        .app-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: var(--surface-color);
+            padding: 1rem 1.5rem;
+            border-radius: var(--border-radius);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+        }
+
+        .app-header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--primary-color);
+            text-shadow: 0 0 5px var(--primary-color);
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .credits-balance {
+            font-size: 1rem;
+            font-weight: 500;
+            padding: 0.5rem 1rem;
+            background-color: rgba(0, 242, 234, 0.1);
+            border: 1px solid var(--primary-color);
+            border-radius: 8px;
+        }
+
+        .btn {
+            padding: 0.6rem 1.2rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: #000;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background-color: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 2px 10px rgba(0, 242, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background-color: #333;
+            color: var(--text-color);
+        }
+        .btn-secondary:hover:not(:disabled) {
+            background-color: #444;
+        }
+        
+        .btn:disabled {
+            background-color: #555;
+            color: #999;
+            cursor: not-allowed;
+        }
+
+        .main-content {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            background-color: var(--surface-color);
+            padding: 1.5rem;
+            border-radius: var(--border-radius);
+            border: 1px solid var(--border-color);
+            min-height: 0;
+        }
+        
+        .image-comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            flex-grow: 1;
+            min-height: 0;
+        }
+
+        .image-panel {
+            background-color: var(--bg-color);
+            border-radius: var(--border-radius);
+            border: 2px dashed var(--border-color);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+            transition: border-color 0.3s ease;
+        }
+
+        .image-panel h3 {
+            position: absolute;
+            top: 1rem;
+            left: 1rem;
+            font-size: 1rem;
+            background-color: rgba(18, 18, 18, 0.7);
+            padding: 0.25rem 0.75rem;
+            border-radius: 6px;
+            z-index: 10;
+        }
+        
+        .image-panel.upload-area {
+             grid-column: 1 / -1;
+        }
+        
+        .upload-area .upload-content {
+            text-align: center;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+
+        .upload-area .upload-content svg {
+            width: 60px;
+            height: 60px;
+            margin-bottom: 1rem;
+            color: var(--primary-color);
+        }
+        
+        .upload-area .upload-content p {
+            font-size: 1.2rem;
+        }
+        
+        .image-panel img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        
+        .image-panel .placeholder {
+             color: var(--text-muted);
+             display: flex;
+             flex-direction: column;
+             align-items: center;
+             justify-content: center;
+             gap: 1rem;
+             text-align: center;
+             padding: 1rem;
+        }
+        
+        .loader, .loader:after {
+            border-radius: 50%;
+            width: 5em;
+            height: 5em;
+        }
+        .loader {
+            margin: auto;
+            font-size: 10px;
+            position: relative;
+            text-indent: -9999em;
+            border-top: 0.5em solid rgba(0, 242, 234, 0.2);
+            border-right: 0.5em solid rgba(0, 242, 234, 0.2);
+            border-bottom: 0.5em solid rgba(0, 242, 234, 0.2);
+            border-left: 0.5em solid var(--primary-color);
+            transform: translateZ(0);
+            animation: load8 1.1s infinite linear;
+        }
+        @keyframes load8 {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+
+        .prompt-controls {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .prompt-input {
+            flex-grow: 1;
+            padding: 0.75rem 1rem;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-color);
+            font-size: 1rem;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        
+        .prompt-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(0, 242, 234, 0.2);
+        }
+        
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background-color: var(--surface-color);
+            padding: 2rem;
+            border-radius: var(--border-radius);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            width: 90%;
+            max-width: 450px;
+            text-align: center;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 1rem;
+            color: var(--primary-color);
+        }
+        
+        .modal-content p {
+            margin-bottom: 1.5rem;
+            color: var(--text-muted);
+        }
+        
+        .modal-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            text-align: left;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .form-group input {
+            padding: 0.75rem;
+            font-size: 1rem;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-color);
+        }
+        
+        .divider {
+            display: flex;
+            align-items: center;
+            text-align: center;
+            color: var(--text-muted);
+            margin: 1.5rem 0;
+        }
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .divider:not(:empty)::before {
+            margin-right: .25em;
+        }
+        .divider:not(:empty)::after {
+            margin-left: .25em;
+        }
+
+        .social-logins {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+        }
+        
+        .social-btn {
+            flex: 1;
+            background: #2a2a2a;
+            color: var(--text-color);
+        }
+
+        .tab-buttons {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 1.5rem;
+        }
+        
+        .tab-btn {
+            flex: 1;
+            padding: 0.75rem;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 1rem;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .tab-btn.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+        }
+
+        .auth-footer {
+            margin-top: 1.5rem;
+            font-size: 0.9rem;
+        }
+
+        .auth-footer button {
+            background: none;
+            border: none;
+            color: var(--primary-color);
+            cursor: pointer;
+            text-decoration: underline;
+        }
+        
+        .history-modal-content {
+            max-width: 90vw;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .history-grid {
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 1rem;
+            padding: 1rem;
+            margin-top: 1rem;
+            background-color: var(--bg-color);
+            border-radius: var(--border-radius);
+        }
+        
+        .history-item {
+            background-color: var(--surface-color);
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            position: relative;
+        }
+        
+        .history-item:hover {
+            transform: scale(1.03);
+            box-shadow: 0 0 15px rgba(0, 242, 234, 0.3);
+        }
+
+        .history-item img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+        }
+        
+        .history-item-prompt {
+            padding: 0.75rem;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: var(--text-muted);
+        }
+
+        .error-message {
+            color: var(--error-color);
+            background-color: rgba(244, 67, 54, 0.1);
+            padding: 0.75rem;
+            border-radius: 8px;
+            border: 1px solid var(--error-color);
+            margin-top: 1rem;
+            text-align: center;
+        }
+
+        @media (max-width: 768px) {
+            .app-container {
+                padding: 1rem;
+            }
+            .image-comparison {
+                grid-template-columns: 1fr;
+                grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+            }
+            .prompt-controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <script type="text/babel" data-type="module">
+        import { GoogleGenAI, Modality } from 'https://esm.sh/@google/genai';
+
+        const { useState, useEffect, useCallback, useRef } = React;
+
+        const GENERATION_COST = 50;
+
+        // --- Helper Functions ---
+        const fileToGenerativePart = async (file) => {
+            const base64EncodedDataPromise = new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result.split(',')[1]);
+                reader.readAsDataURL(file);
+            });
+            return {
+                inlineData: { data: await base64EncodedDataPromise, mimeType: file.type },
+            };
+        };
+
+        const urlToGenerativePart = async (url) => {
+            const response = await fetch(url);
+            const blob = await response.blob();
+            const reader = new FileReader();
+            const dataUrlPromise = new Promise(resolve => {
+                reader.onloadend = () => resolve(reader.result);
+                reader.readAsDataURL(blob);
+            });
+            const dataUrl = await dataUrlPromise;
+            return {
+                inlineData: { data: dataUrl.split(',')[1], mimeType: blob.type },
+            };
+        };
+
+        // --- Components ---
+        const AuthModal = ({ onLogin }) => {
+            const [activeTab, setActiveTab] = useState('signin');
+            
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                onLogin();
+            };
+
+            return (
+                <div className="modal-overlay">
+                    <div className="modal-content">
+                        <h2>Welcome to Meet Neno</h2>
+                        <div className="tab-buttons">
+                            <button className={`tab-btn ${activeTab === 'signin' ? 'active' : ''}`} onClick={() => setActiveTab('signin')}>Sign In</button>
+                            <button className={`tab-btn ${activeTab === 'signup' ? 'active' : ''}`} onClick={() => setActiveTab('signup')}>Sign Up</button>
+                        </div>
+
+                        {activeTab === 'signin' ? (
+                            <form onSubmit={handleSubmit}>
+                                <div className="modal-form">
+                                    <div className="form-group">
+                                        <label htmlFor="email">Email</label>
+                                        <input type="email" id="email" placeholder="you@example.com" />
+                                    </div>
+                                    <div className="form-group">
+                                        <label htmlFor="password">Password</label>
+                                        <input type="password" id="password" placeholder="••••••••" />
+                                    </div>
+                                    <button className="btn btn-primary" type="submit">Sign In</button>
+                                </div>
+                                <div className="auth-footer">
+                                    Don't have an account? <button onClick={() => setActiveTab('signup')}>Sign Up</button>
+                                </div>
+                            </form>
+                        ) : (
+                            <form onSubmit={handleSubmit}>
+                                <div className="modal-form">
+                                    <div className="form-group">
+                                        <label htmlFor="signup-email">Email</label>
+                                        <input type="email" id="signup-email" placeholder="you@example.com" />
+                                    </div>
+                                     <div className="form-group">
+                                        <label htmlFor="signup-phone">Phone Number</label>
+                                        <input type="tel" id="signup-phone" placeholder="+8801234567890" />
+                                    </div>
+                                    <div className="form-group">
+                                        <label htmlFor="signup-password">Password</label>
+                                        <input type="password" id="signup-password" placeholder="••••••••" />
+                                    </div>
+                                    <button className="btn btn-primary" type="submit">Create Account</button>
+                                </div>
+                                <div className="auth-footer">
+                                    Already have an account? <button onClick={() => setActiveTab('signin')}>Sign In</button>
+                                </div>
+                            </form>
+                        )}
+                        
+                        <div className="divider">or</div>
+
+                        <div className="social-logins">
+                            <button className="btn social-btn" onClick={onLogin}>Sign in with Google</button>
+                            <button className="btn social-btn" onClick={onLogin}>Sign in with Facebook</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        const BuyCreditsModal = ({ onClose }) => {
+             return (
+                <div className="modal-overlay" onClick={onClose}>
+                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                        <h2>Buy More Credits</h2>
+                        <p>Send payment via bKash to get more credits and continue creating.</p>
+                        <p><strong>bKash Number:</strong> +8801616083189</p>
+                        <div className="btn-group">
+                             <button className="btn btn-secondary" onClick={onClose}>Close</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        const HistoryModal = ({ history, onClose, onSelect }) => {
+            if (!history || history.length === 0) {
+                return (
+                     <div className="modal-overlay" onClick={onClose}>
+                        <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                            <h2>Creation History</h2>
+                            <p>You haven't generated any images yet. Your creations will appear here.</p>
+                             <button className="btn btn-secondary" onClick={onClose}>Close</button>
+                        </div>
+                    </div>
+                )
+            }
+            return (
+                 <div className="modal-overlay" onClick={onClose}>
+                    <div className="modal-content history-modal-content" onClick={(e) => e.stopPropagation()}>
+                        <h2>Creation History</h2>
+                        <div className="history-grid">
+                        {history.map((item, index) => (
+                            <div key={index} className="history-item" onClick={() => onSelect(item)} title={item.prompt}>
+                                <img src={item.generated} alt={`Generated image for prompt: ${item.prompt}`} />
+                                <p className="history-item-prompt">{item.prompt}</p>
+                            </div>
+                        ))}
+                        </div>
+                         <button className="btn btn-secondary" onClick={onClose} style={{marginTop: '1.5rem'}}>Close</button>
+                    </div>
+                </div>
+            )
+        };
+
+        const AppHeader = ({ credits, onBuyCredits, onShowHistory }) => {
+            return (
+                <header className="app-header">
+                    <h1>Meet Neno</h1>
+                    <div className="header-controls">
+                        <span className="credits-balance" aria-label={`Current credits: ${credits}`}>
+                            Credits: {credits}
+                        </span>
+                        <button className="btn btn-secondary" onClick={onShowHistory}>
+                            History
+                        </button>
+                        <button className="btn btn-primary" onClick={onBuyCredits}>
+                            Buy Credits
+                        </button>
+                    </div>
+                </header>
+            );
+        };
+
+        const ImagePanel = ({ title, children, isUpload = false, onDrop, onDragOver, onClick, 'aria-label': ariaLabel }) => {
+            return (
+                <div 
+                    className={`image-panel ${isUpload ? 'upload-area' : ''}`}
+                    onDrop={onDrop}
+                    onDragOver={onDragOver}
+                    onClick={onClick}
+                    aria-label={ariaLabel}
+                >
+                    {title && <h3>{title}</h3>}
+                    {children}
+                </div>
+            );
+        };
+        
+        const UploadArea = ({ onImageUpload }) => {
+            const inputRef = useRef(null);
+        
+            const handleFileChange = (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    onImageUpload(e.target.files[0]);
+                }
+            };
+            
+            const handleDrop = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    onImageUpload(e.dataTransfer.files[0]);
+                }
+            };
+
+            const handleDragOver = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            };
+
+            return (
+                <ImagePanel 
+                  isUpload={true} 
+                  onDrop={handleDrop} 
+                  onDragOver={handleDragOver}
+                  onClick={() => inputRef.current.click()}
+                  aria-label="Image upload area"
+                >
+                    <input
+                        type="file"
+                        ref={inputRef}
+                        onChange={handleFileChange}
+                        accept="image/png, image/jpeg, image/webp"
+                        style={{ display: 'none' }}
+                        aria-hidden="true"
+                    />
+                    <div className="upload-content">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                        </svg>
+                        <p>Click or drag & drop an image here</p>
+                    </div>
+                </ImagePanel>
+            );
+        };
+        
+        const ImageEditor = ({
+            credits,
+            originalImage, 
+            generatedImage, 
+            prompt,
+            isLoading,
+            error,
+            onImageUpload,
+            onPromptChange,
+            onGenerate,
+            onClear
+        }) => {
+            const hasEnoughCredits = credits >= GENERATION_COST;
+
+            return (
+                <div className="main-content">
+                    <div className="image-comparison">
+                        {!originalImage ? (
+                            <UploadArea onImageUpload={onImageUpload} />
+                        ) : (
+                            <>
+                            <ImagePanel title="Original" aria-label="Original uploaded image">
+                                <img src={originalImage.url} alt="Original" />
+                            </ImagePanel>
+                            <ImagePanel title="Generated" aria-label="AI generated image">
+                                {isLoading ? (
+                                    <div className="placeholder">
+                                       <div className="loader"></div>
+                                       <span>Neno is thinking...</span>
+                                    </div>
+                                ) : generatedImage ? (
+                                    <img src={generatedImage} alt="Generated by AI" />
+                                ) : (
+                                    <div className="placeholder">Your edited image will appear here.</div>
+                                )}
+                            </ImagePanel>
+                            </>
+                        )}
+                    </div>
+                    {originalImage && (
+                      <>
+                        <div className="prompt-controls">
+                            <input
+                                type="text"
+                                className="prompt-input"
+                                placeholder="e.g., Add a retro filter, make the sky purple..."
+                                value={prompt}
+                                onChange={onPromptChange}
+                                disabled={isLoading}
+                                aria-label="Image editing prompt"
+                            />
+                            <button
+                                className="btn btn-primary"
+                                onClick={onGenerate}
+                                disabled={isLoading || !prompt || !hasEnoughCredits}
+                                aria-label="Generate edited image"
+                            >
+                                Generate ({GENERATION_COST} credits)
+                            </button>
+                            <button className="btn btn-secondary" onClick={onClear} disabled={isLoading}>
+                                Start Over
+                            </button>
+                        </div>
+                        {!hasEnoughCredits && !isLoading && !prompt && <p className="error-message" role="alert">You don't have enough credits. Click 'Buy Credits' to add more.</p>}
+                        {error && <p className="error-message" role="alert">{error}</p>}
+                      </>
+                    )}
+                </div>
+            );
+        };
+        
+        const App = () => {
+            // App state
+            const [isLoggedIn, setIsLoggedIn] = useState(false);
+            const [credits, setCredits] = useState(0);
+            
+            // Modal visibility
+            const [showBuyCredits, setShowBuyCredits] = useState(false);
+            const [showHistory, setShowHistory] = useState(false);
+
+            // Editor state
+            const [originalImage, setOriginalImage] = useState(null); // { file, url }
+            const [generatedImage, setGeneratedImage] = useState(null); // base64 string
+            const [prompt, setPrompt] = useState('');
+            const [isLoading, setIsLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            // History state
+            const [imageHistory, setImageHistory] = useState([]);
+
+            // Load history from localStorage on initial render
+            useEffect(() => {
+                try {
+                    const storedHistory = localStorage.getItem('neno-image-history');
+                    if (storedHistory) {
+                        setImageHistory(JSON.parse(storedHistory));
+                    }
+                } catch(e) {
+                    console.error("Failed to parse history from localStorage", e);
+                    localStorage.removeItem('neno-image-history');
+                }
+            }, []);
+
+            // Handlers
+            const handleLogin = () => {
+                setIsLoggedIn(true);
+                // 3000 welcome + 500 daily
+                setCredits(3500);
+            };
+            
+            const handleImageUpload = (file) => {
+                if (file) {
+                    setOriginalImage({ file, url: URL.createObjectURL(file) });
+                    setGeneratedImage(null);
+                    setError('');
+                }
+            };
+
+            const handleClear = () => {
+                setOriginalImage(null);
+                setGeneratedImage(null);
+                setPrompt('');
+                setError('');
+            };
+            
+            const handleImageGenerated = (newHistoryItem) => {
+                const updatedHistory = [newHistoryItem, ...imageHistory];
+                setImageHistory(updatedHistory);
+                try {
+                    localStorage.setItem('neno-image-history', JSON.stringify(updatedHistory));
+                } catch (e) {
+                     console.error("Failed to save history to localStorage", e);
+                }
+            };
+            
+            const handleSelectFromHistory = (historyItem) => {
+                // To re-create a "file" from the history URL, we fetch it as a blob
+                fetch(historyItem.originalUrl)
+                    .then(res => res.blob())
+                    .then(blob => {
+                        const file = new File([blob], "history-image.png", { type: blob.type });
+                        setOriginalImage({ file, url: historyItem.originalUrl });
+                        setGeneratedImage(historyItem.generated);
+                        setPrompt(historyItem.prompt);
+                        setError('');
+                        setShowHistory(false); // Close history modal after selection
+                    }).catch(err => {
+                        console.error("Could not load image from history", err);
+                        setError("Failed to load image from history. It may no longer be available.");
+                    });
+            };
+
+            const handleGenerate = async () => {
+                if (!prompt || !originalImage || isLoading || credits < GENERATION_COST) {
+                    if (credits < GENERATION_COST) setError(`Not enough credits. Each generation costs ${GENERATION_COST}.`);
+                    return;
+                }
+                
+                setIsLoading(true);
+                setError('');
+                setGeneratedImage(null);
+                
+
+                try {
+                    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+                    
+                    const imagePart = await fileToGenerativePart(originalImage.file);
+                    const textPart = { text: prompt };
+                    
+                    setCredits(prev => prev - GENERATION_COST);
+
+                    const response = await ai.models.generateContent({
+                      model: 'gemini-2.5-flash-image',
+                      contents: { parts: [imagePart, textPart] },
+                      config: {
+                          responseModalities: [Modality.IMAGE],
+                      },
+                    });
+
+                    const firstPart = response.candidates?.[0]?.content?.parts?.[0];
+                    if (firstPart && firstPart.inlineData) {
+                        const base64ImageBytes = firstPart.inlineData.data;
+                        const mimeType = firstPart.inlineData.mimeType;
+                        const newGeneratedImage = `data:${mimeType};base64,${base64ImageBytes}`;
+                        setGeneratedImage(newGeneratedImage);
+                        handleImageGenerated({
+                            originalUrl: originalImage.url,
+                            generated: newGeneratedImage,
+                            prompt,
+                            date: new Date().toISOString(),
+                        })
+                    } else {
+                        throw new Error('No image was generated. Try a different prompt.');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    setError(err.message || 'An error occurred during generation.');
+                    setCredits(prev => prev + GENERATION_COST); // Refund credits on error
+                } finally {
+                    setIsLoading(false);
+                }
+            };
+
+
+            if (!isLoggedIn) {
+                return <AuthModal onLogin={handleLogin} />;
+            }
+
+            return (
+                <div className="app-container">
+                    {showBuyCredits && <BuyCreditsModal onClose={() => setShowBuyCredits(false)} />}
+                    {showHistory && <HistoryModal history={imageHistory} onClose={() => setShowHistory(false)} onSelect={handleSelectFromHistory} />}
+                    
+                    <AppHeader 
+                        credits={credits} 
+                        onBuyCredits={() => setShowBuyCredits(true)} 
+                        onShowHistory={() => setShowHistory(true)}
+                    />
+                    
+                    <ImageEditor 
+                        credits={credits}
+                        originalImage={originalImage}
+                        generatedImage={generatedImage}
+                        prompt={prompt}
+                        isLoading={isLoading}
+                        error={error}
+                        onImageUpload={handleImageUpload}
+                        onPromptChange={(e) => setPrompt(e.target.value)}
+                        onGenerate={handleGenerate}
+                        onClear={handleClear}
+                    />
+                </div>
+            );
+        };
+
+
+        const container = document.getElementById('root');
+        const root = ReactDOM.createRoot(container);
+        root.render(<App />);
+    </script>
+</body>
+</html>
